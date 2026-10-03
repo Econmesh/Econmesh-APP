@@ -16,6 +16,11 @@ import {
   useFormErrors,
 } from "@/modules/auth/components/auth-form";
 import { DocumentUploadField } from "@/modules/auth/components/document-upload-field";
+import {
+  PreRegistrationApplied,
+  PreRegistrationSuggestions,
+  usePreRegistrationMatches,
+} from "@/modules/auth/components/pre-registration-suggestions";
 import { useCepLookup } from "@/modules/companies/hooks/use-cep-lookup";
 import {
   BRAZILIAN_STATES,
@@ -25,6 +30,10 @@ import {
   formatPhone,
   isAllowedComplianceFile,
 } from "@/modules/companies/schemas";
+import {
+  preRegistrationsService,
+  type PreRegistrationMatch,
+} from "@/services/companies/companies.service";
 import { ApiError, getValidationFieldErrors } from "@/utils/errors";
 import {
   registerCompanySchema,
@@ -72,6 +81,61 @@ export default function RegisterPage() {
   const [operatingLicense, setOperatingLicense] = useState<File | null>(null);
   const [mtr, setMtr] = useState<File | null>(null);
   const { lookup: lookupCep, loading: cepLoading } = useCepLookup();
+  // Pré-cadastro feito por um agente DMC: busca pela razão social ou CNPJ digitados.
+  const [preRegQuery, setPreRegQuery] = useState("");
+  const [dismissedPreRegIds, setDismissedPreRegIds] = useState<string[]>([]);
+  const [appliedPreReg, setAppliedPreReg] = useState<{ id: string; legal_name: string } | null>(
+    null,
+  );
+  const [applyingPreRegId, setApplyingPreRegId] = useState<string | null>(null);
+  const { matches: preRegMatches } = usePreRegistrationMatches(
+    preRegQuery,
+    step === 1 && appliedPreReg === null,
+  );
+  const visiblePreRegMatches = preRegMatches.filter(
+    (match) => !dismissedPreRegIds.includes(match.id),
+  );
+
+  async function applyPreRegistration(match: PreRegistrationMatch) {
+    setApplyingPreRegId(match.id);
+    try {
+      const data = await preRegistrationsService.get(match.id);
+      setCompany((prev) => ({
+        ...prev,
+        legal_name: data.legal_name,
+        trade_name: data.trade_name ?? "",
+        tax_id: data.tax_id,
+        email: data.email ?? prev.email,
+        phone: data.phone ?? prev.phone,
+        address: {
+          postal_code: data.address?.postal_code ?? prev.address.postal_code,
+          street: data.address?.street ?? prev.address.street,
+          number: data.address?.number ?? prev.address.number,
+          complement: data.address?.complement ?? prev.address.complement,
+          neighborhood: data.address?.neighborhood ?? prev.address.neighborhood,
+          city: data.address?.city ?? prev.address.city,
+          state: data.address?.state ?? prev.address.state,
+        },
+      }));
+      setAppliedPreReg({ id: data.id, legal_name: data.legal_name });
+      clear();
+    } catch (error) {
+      toast.error(
+        error instanceof ApiError && error.status === 404
+          ? "Este pré-cadastro não está mais disponível."
+          : "Não foi possível carregar os dados do pré-cadastro.",
+      );
+      setDismissedPreRegIds((prev) => [...prev, match.id]);
+    } finally {
+      setApplyingPreRegId(null);
+    }
+  }
+
+  function clearPreRegistration() {
+    setAppliedPreReg(null);
+    setPreRegQuery("");
+    setCompany(emptyCompany);
+  }
 
   function applyIssues(issues: ReadonlyArray<{ path: readonly PropertyKey[]; message: string }>) {
     const fieldErrors: Partial<Record<FieldKey, string>> = {};
@@ -89,6 +153,11 @@ export default function RegisterPage() {
     value: RegisterCompanyValues[K],
   ) {
     setCompany((prev) => ({ ...prev, [key]: value }));
+    if (key === "legal_name" || key === "tax_id") {
+      setPreRegQuery(String(value ?? ""));
+      // CNPJ alterado depois de usar um pré-cadastro: volta a sugerir.
+      if (key === "tax_id") setAppliedPreReg(null);
+    }
   }
 
   function updateAddress(key: keyof NonNullable<RegisterCompanyValues["address"]>, value: string) {
@@ -229,6 +298,24 @@ export default function RegisterPage() {
       </p>
       {step === 1 ? (
         <AuthForm onSubmit={handleCompanyContinue} submitLabel="Continuar">
+          {appliedPreReg ? (
+            <PreRegistrationApplied
+              legalName={appliedPreReg.legal_name}
+              onClear={clearPreRegistration}
+            />
+          ) : (
+            <PreRegistrationSuggestions
+              matches={visiblePreRegMatches}
+              applyingId={applyingPreRegId}
+              onSelect={(match) => void applyPreRegistration(match)}
+              onDismiss={() =>
+                setDismissedPreRegIds((prev) => [
+                  ...prev,
+                  ...visiblePreRegMatches.map((match) => match.id),
+                ])
+              }
+            />
+          )}
           <div className="grid gap-4 md:grid-cols-2">
             <FormField id="legal_name" label="Razão social" error={errors.legal_name}>
               <FormInput

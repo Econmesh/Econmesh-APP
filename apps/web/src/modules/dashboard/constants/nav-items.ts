@@ -4,6 +4,7 @@ import {
   Handshake,
   Headphones,
   LayoutDashboard,
+  Sparkles,
   MessageCircle,
   Target,
   type LucideIcon,
@@ -40,6 +41,12 @@ export const DASHBOARD_NAV_ITEMS: DashboardNavItem[] = [
   { href: "/dashboard/acordos", label: "Acordos", shortLabel: "Acordos", icon: Handshake },
   { href: "/dashboard/assinatura", label: "Assinatura", shortLabel: "Plano", icon: CreditCard },
   { href: "/dashboard/suporte", label: "Suporte", shortLabel: "Suporte", icon: Headphones },
+  {
+    href: "/dashboard/agente-dmc",
+    label: "Agente DMC",
+    shortLabel: "DMC",
+    icon: Sparkles,
+  },
 ];
 
 export function isDashboardNavActive(pathname: string, href: Route): boolean {

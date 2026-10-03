@@ -8,6 +8,50 @@ import type {
   StorageUploadResponse,
 } from "@/types/api";
 
+/** Resultado público da busca de pré-cadastros (feitos por um agente DMC). */
+export type PreRegistrationMatch = {
+  id: string;
+  legal_name: string;
+  trade_name: string | null;
+  tax_id_masked: string;
+  city: string | null;
+  state: string | null;
+};
+
+export type PreRegistrationPrefill = {
+  id: string;
+  legal_name: string;
+  trade_name: string | null;
+  tax_id: string;
+  email: string | null;
+  phone: string | null;
+  country: string;
+  address: {
+    postal_code: string | null;
+    street: string | null;
+    number: string | null;
+    complement: string | null;
+    neighborhood: string | null;
+    city: string | null;
+    state: string | null;
+  } | null;
+};
+
+export const preRegistrationsService = {
+  search(q: string, init?: { signal?: AbortSignal }) {
+    return api.get<{ items: PreRegistrationMatch[] }>(
+      `/companies/pre-registrations/search?q=${encodeURIComponent(q)}`,
+      { skipAuthRedirect: true, signal: init?.signal },
+    );
+  },
+
+  get(id: string) {
+    return api.get<PreRegistrationPrefill>(`/companies/pre-registrations/${id}`, {
+      skipAuthRedirect: true,
+    });
+  },
+};
+
 export const companiesService = {
   list(params?: { page?: number; page_size?: number }) {
     const page = params?.page ?? 1;

@@ -43,12 +43,17 @@ export default function SuportePage() {
             Abra chamados e acompanhe o atendimento da nossa equipe.
           </p>
         </div>
-        <Link href="/dashboard/suporte/novo" className="inline-flex">
-          <Button>
-            <Plus className="size-4" aria-hidden />
-            Novo chamado
-          </Button>
-        </Link>
+        <div className="flex flex-wrap gap-2">
+          <Link href="/dashboard/agente-dmc" className="inline-flex">
+            <Button variant="outline">Solicitar contato DMC</Button>
+          </Link>
+          <Link href="/dashboard/suporte/novo" className="inline-flex">
+            <Button>
+              <Plus className="size-4" aria-hidden />
+              Novo chamado
+            </Button>
+          </Link>
+        </div>
       </div>
 
       {loading ? (
